@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Category {
+  WEB_SECURITY
+  NETWORK_SECURITY
+  ACTIVE_DIRECTORY
+  CLOUD_SECURITY
+  MALWARE_ANALYSIS
+  REVERSE_ENGINEERING
+  DIGITAL_FORENSICS
+  LINUX
+  WINDOWS
+  OSINT
+  BUG_BOUNTY
+  CTF_WRITEUPS
+  CRYPTOGRAPHY
+  MOBILE_SECURITY
+  WIRELESS_SECURITY
+  API_SECURITY
+  PROGRAMMING
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum NoteStatus {
+  DRAFT
+  COMPLETE
+}
+
+model User {
+  id        String   @id @db.Uuid
+  email     String   @unique
+  name      String?
+  avatarUrl String?  @map("avatar_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  notes       Note[]
+  tags        Tag[]
+  attachments Attachment[]
+
+  @@map("users")
+}
+
+model Note {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String     @map("user_id") @db.Uuid
+  title      String     @db.VarChar(500)
+  body       String     @default("") @db.Text
+  category   Category
+  difficulty Difficulty @default(MEDIUM)
+  status     NoteStatus @default(DRAFT)
+  isFavorite Boolean    @default(false) @map("is_favorite")
+  deletedAt  DateTime?  @map("deleted_at")
+  archivedAt DateTime?  @map("archived_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags        NoteTag[]
+  attachments Attachment[]
+
+  @@index([userId])
+  @@index([userId, deletedAt])
+  @@index([userId, archivedAt])
+  @@index([userId, category])
+  @@index([userId, isFavorite])
+  @@index([userId, status])
+  @@index([userId, difficulty])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notes")
+}
+
+model Tag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes NoteTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("tags")
+}
+
+model NoteTag {
+  noteId    String   @map("note_id") @db.Uuid
+  tagId     String   @map("tag_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@index([tagId])
+  @@index([noteId])
+  @@map("note_tags")
+}
+
+model Attachment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noteId      String   @map("note_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  fileName    String   @map("file_name") @db.VarChar(255)
+  storagePath String   @map("storage_path") @db.VarChar(500)
+  mimeType    String   @map("mime_type") @db.VarChar(100)
+  sizeBytes   Int      @map("size_bytes")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@index([userId])
+  @@map("attachments")
+}
